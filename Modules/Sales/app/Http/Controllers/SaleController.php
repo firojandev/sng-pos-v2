@@ -383,6 +383,7 @@ class SaleController extends Controller
     {
         $data = $request->validated();
         $items = $this->normalizeItems($data['items']);
+        $this->ensureMinimumSalePrices($items);
 
         $sale = DB::transaction(function () use ($data, $items) {
             $customerId = $this->resolveCustomerId($data);
@@ -497,6 +498,7 @@ class SaleController extends Controller
     {
         $data = $request->validated();
         $items = $this->normalizeItems($data['items']);
+        $this->ensureMinimumSalePrices($items);
 
         DB::transaction(function () use ($data, $items, $sale) {
             $this->revertItems($sale);
@@ -691,6 +693,56 @@ class SaleController extends Controller
         unset($item);
 
         return $items;
+    }
+
+    /**
+     * Reject lines sold below the product's minimum sale price. The minimum is
+     * per base unit, so each line's net price (after its line discount) is
+     * converted to the base unit before comparing.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function ensureMinimumSalePrices(array $items): void
+    {
+        $products = Product::with('units')
+            ->whereIn('id', collect($items)->pluck('product_id')->unique()->all())
+            ->get()
+            ->keyBy('id');
+
+        $messages = [];
+
+        foreach ($items as $index => $item) {
+            $product = $products->get((int) $item['product_id']);
+            $minSalePrice = $product?->min_sale_price;
+
+            if ($product === null || $minSalePrice === null || (float) $minSalePrice <= 0) {
+                continue;
+            }
+
+            $baseQuantity = (float) $item['quantity'] * $product->unitConversionFactor(isset($item['unit_id']) ? (int) $item['unit_id'] : null);
+
+            if ($baseQuantity <= 0) {
+                continue;
+            }
+
+            $netPricePerBaseUnit = $this->lineAmount($item) / $baseQuantity;
+
+            if (round($netPricePerBaseUnit, 2) < round((float) $minSalePrice, 2)) {
+                $messages["items.$index.unit_price"] = sprintf(
+                    '"%s" সর্বনিম্ন বিক্রয় মূল্য ৳%s-এর কমে বিক্রি করা যাবে না (বর্তমান: ৳%s)। / "%s" cannot be sold below its minimum sales price of ৳%s (current: ৳%s).',
+                    $product->name,
+                    number_format((float) $minSalePrice, 2),
+                    number_format($netPricePerBaseUnit, 2),
+                    $product->name,
+                    number_format((float) $minSalePrice, 2),
+                    number_format($netPricePerBaseUnit, 2),
+                );
+            }
+        }
+
+        if ($messages !== []) {
+            throw ValidationException::withMessages($messages);
+        }
     }
 
     /**

@@ -20,6 +20,7 @@ class ShopProduct extends Model
     public const OVERRIDABLE = [
         'purchase_price',
         'sale_price',
+        'min_sale_price',
         'is_wholesale',
         'wholesale_price',
         'wholesale_min_qty',
@@ -36,6 +37,7 @@ class ShopProduct extends Model
         'product_id',
         'purchase_price',
         'sale_price',
+        'min_sale_price',
         'is_wholesale',
         'wholesale_price',
         'wholesale_min_qty',
@@ -55,6 +57,7 @@ class ShopProduct extends Model
         return [
             'purchase_price' => 'decimal:2',
             'sale_price' => 'decimal:2',
+            'min_sale_price' => 'decimal:2',
             'is_wholesale' => 'boolean',
             'wholesale_price' => 'decimal:2',
             'wholesale_min_qty' => 'integer',

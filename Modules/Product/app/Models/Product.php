@@ -26,6 +26,13 @@ class Product extends Model
     use BelongsToCatalog;
 
     /**
+     * The default minimum sale price is the purchase price plus this markup.
+     */
+    public const DEFAULT_MIN_SALE_MARKUP_PERCENT = 10;
+
+    public const DEFAULT_ALERT_QTY = 1;
+
+    /**
      * The pricing layers of the current shop and company are needed wherever
      * a product's price is read.
      *
@@ -58,6 +65,7 @@ class Product extends Model
         'size',
         'purchase_price',
         'sale_price',
+        'min_sale_price',
         'is_wholesale',
         'wholesale_price',
         'wholesale_min_qty',
@@ -92,6 +100,7 @@ class Product extends Model
         'vat_percentage' => 'decimal:2',
         'purchase_price' => 'decimal:2',
         'sale_price' => 'decimal:2',
+        'min_sale_price' => 'decimal:2',
         'wholesale_price' => 'decimal:2',
         'discount_value' => 'decimal:2',
         'expiry_date' => 'date',
@@ -275,6 +284,14 @@ class Product extends Model
         }
 
         return $attributes;
+    }
+
+    /**
+     * The default minimum sale price for a purchase price: cost plus the default markup.
+     */
+    public static function defaultMinSalePrice(float $purchasePrice): float
+    {
+        return round($purchasePrice * (1 + self::DEFAULT_MIN_SALE_MARKUP_PERCENT / 100), 2);
     }
 
     public function baseUnit(): ?Unit

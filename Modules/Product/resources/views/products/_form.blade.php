@@ -34,6 +34,11 @@
         grid-template-columns: 1fr;
     }
 }
+@media (max-width: 640px) {
+    .product-pricing-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
 .form-card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -297,7 +302,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:16px;">
+            <div class="product-pricing-row" style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:16px;">
                 <x-core::input
                     type="number"
                     step="0.01"
@@ -328,16 +333,30 @@
                 />
                 <x-core::input
                     type="number"
+                    step="0.01"
+                    min="0"
+                    name="min_sale_price"
+                    id="product_min_sale_price"
+                    label="সর্বনিম্ন বিক্রয় মূল্য (৳)"
+                    label-en="Minimum Sales Price (৳)"
+                    placeholder="0.00"
+                    placeholder-en="0.00"
+                    :value="old('min_sale_price', $product->min_sale_price)"
+                    size="sm"
+                    data-markup-percent="{{ \Modules\Product\Models\Product::DEFAULT_MIN_SALE_MARKUP_PERCENT }}"
+                    title="ডিফল্ট: ক্রয় মূল্য + {{ \Modules\Product\Models\Product::DEFAULT_MIN_SALE_MARKUP_PERCENT }}% / Default: purchase price + {{ \Modules\Product\Models\Product::DEFAULT_MIN_SALE_MARKUP_PERCENT }}%"
+                />
+                <x-core::input
+                    type="number"
                     min="0"
                     name="alert_qty"
                     id="product_alert_qty"
                     label="স্টক এলার্ট লিমিট"
                     label-en="Alert Quantity"
-                    placeholder="5"
-                    placeholder-en="5"
-                    :value="old('alert_qty', $product->alert_qty ?? 5)"
+                    placeholder="1"
+                    placeholder-en="1"
+                    :value="old('alert_qty', $product->alert_qty ?? \Modules\Product\Models\Product::DEFAULT_ALERT_QTY)"
                     size="sm"
-                    :required="true"
                 />
             </div>
 
@@ -734,6 +753,32 @@
 @push('scripts')
 <script>
 $(function () {
+    // Minimum sales price follows "purchase price + markup" until it is edited by hand
+    var $purchasePrice = $('#product_purchase_price');
+    var $minSalePrice = $('#product_min_sale_price');
+    var minMarkupPercent = parseFloat($minSalePrice.data('markup-percent')) || 0;
+
+    function defaultMinSalePrice() {
+        var purchase = parseFloat($purchasePrice.val());
+        return isNaN(purchase) ? '' : (Math.round(purchase * (1 + minMarkupPercent / 100) * 100) / 100).toFixed(2);
+    }
+
+    var currentMin = $minSalePrice.val();
+    var minFollowsPurchase = currentMin === '' || parseFloat(currentMin).toFixed(2) === defaultMinSalePrice();
+    if (currentMin === '') {
+        $minSalePrice.val(defaultMinSalePrice());
+    }
+
+    $purchasePrice.on('input change', function () {
+        if (minFollowsPurchase) {
+            $minSalePrice.val(defaultMinSalePrice());
+        }
+    });
+
+    $minSalePrice.on('input', function () {
+        minFollowsPurchase = false;
+    });
+
     // Warn about existing products with the same barcode or a similar name
     var DUPLICATES_URL = @json(route('catalogue.duplicates'));
     var CURRENT_PRODUCT_ID = @json($product->id);
