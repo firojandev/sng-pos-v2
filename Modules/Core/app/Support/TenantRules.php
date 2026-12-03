@@ -23,6 +23,14 @@ class TenantRules
     }
 
     /**
+     * The record must belong to the current shop (warehouses, accounts).
+     */
+    public static function shopExists(string $table, string $column = 'id'): Exists
+    {
+        return Rule::exists($table, $column)->where('shop_id', app(TenantContext::class)->shopId());
+    }
+
+    /**
      * The record must be one the current user can see: the shared
      * catalogue, the company's product bank, or the shop's own (products,
      * categories, brands, units, product models).

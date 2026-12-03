@@ -42,6 +42,13 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Bearer tokens for the mobile app (see Modules\Auth\Services\ApiTokenManager).
+        'api' => [
+            'driver' => 'api-token',
+            'provider' => 'users',
+            'ttl_days' => (int) env('API_TOKEN_TTL_DAYS', 30),
+        ],
     ],
 
     /*

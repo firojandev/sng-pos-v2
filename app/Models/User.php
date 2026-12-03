@@ -37,6 +37,12 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Roles and permissions are defined for the web guard only; requests
+     * authenticated through the mobile API guard use the same ones.
+     */
+    protected string $guard_name = 'web';
+
+    /**
      * Get the user's avatar URL.
      */
     protected function avatarUrl(): Attribute

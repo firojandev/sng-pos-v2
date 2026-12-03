@@ -3,6 +3,9 @@
 namespace Modules\Auth\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Modules\Auth\Services\ApiTokenManager;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class AuthServiceProvider extends ModuleServiceProvider
@@ -33,6 +36,14 @@ class AuthServiceProvider extends ModuleServiceProvider
         EventServiceProvider::class,
         RouteServiceProvider::class,
     ];
+
+    public function boot(): void
+    {
+        parent::boot();
+
+        // The `api` guard (config/auth.php): mobile app bearer tokens.
+        Auth::viaRequest('api-token', fn (Request $request) => $this->app->make(ApiTokenManager::class)->userFromToken($request->bearerToken()));
+    }
 
     /**
      * Define module schedules.

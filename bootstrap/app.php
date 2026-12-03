@@ -9,6 +9,7 @@ use Modules\Auth\Http\Middleware\EnsureShopEmailIsVerified;
 use Modules\Core\Http\Middleware\ConvertBengaliNumbers;
 use Modules\Core\Http\Middleware\EnsureFeatureEnabled;
 use Modules\Purchase\Http\Middleware\EnsurePurchaseDeliveryOrdersEnabled;
+use Modules\Shop\Http\Middleware\EnsureApiShopContext;
 use Modules\Shop\Http\Middleware\EnsureSubscriptionActive;
 use Modules\Shop\Http\Middleware\SetPermissionsShopScope;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'feature' => EnsureFeatureEnabled::class,
             'delivery-orders.enabled' => EnsurePurchaseDeliveryOrdersEnabled::class,
             'verified' => EnsureShopEmailIsVerified::class,
+            'api.shop' => EnsureApiShopContext::class,
         ]);
 
         $middleware->appendToGroup('web', [
