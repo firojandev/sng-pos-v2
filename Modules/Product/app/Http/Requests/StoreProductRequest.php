@@ -5,9 +5,12 @@ namespace Modules\Product\Http\Requests;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Modules\Core\Support\TenantRules;
+use Modules\Product\Http\Requests\Concerns\PreparesProductPricingDefaults;
 
 class StoreProductRequest extends FormRequest
 {
+    use PreparesProductPricingDefaults;
+
     public function authorize(): bool
     {
         return true;
@@ -21,12 +24,13 @@ class StoreProductRequest extends FormRequest
             'size' => ['nullable', 'string', 'max:100'],
             'purchase_price' => ['required', 'numeric', 'min:0'],
             'sale_price' => ['required', 'numeric', 'min:0'],
+            'min_sale_price' => ['nullable', 'numeric', 'min:0', 'lte:sale_price'],
             'image' => ['nullable', 'image', 'max:2048'],
             'category_id' => ['required', TenantRules::catalogExists('categories')],
             'sub_category_id' => ['nullable', TenantRules::catalogExists('categories')],
             'brand_id' => ['nullable', TenantRules::catalogExists('brands')],
             'short_description' => ['nullable', 'string'],
-            'alert_qty' => ['required', 'integer', 'min:0'],
+            'alert_qty' => ['nullable', 'integer', 'min:0'],
             'is_vat' => ['nullable', 'boolean'],
             'vat_percentage' => ['nullable', 'numeric', 'min:0', 'max:100', 'required_if:is_vat,1'],
             'status' => ['required', 'in:active,inactive'],

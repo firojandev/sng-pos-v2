@@ -19,6 +19,7 @@
             @php
                 $fields = [
                     'sale_price' => ['বিক্রয় মূল্য', 'Sale Price'],
+                    'min_sale_price' => ['সর্বনিম্ন বিক্রয় মূল্য', 'Minimum Sales Price'],
                     'purchase_price' => ['ক্রয় মূল্য', 'Purchase Price'],
                     'wholesale_price' => ['পাইকারি মূল্য', 'Wholesale Price'],
                     'alert_qty' => ['সতর্কতা পরিমাণ', 'Alert Quantity'],

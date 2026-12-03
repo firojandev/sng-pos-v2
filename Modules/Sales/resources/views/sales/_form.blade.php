@@ -7,6 +7,7 @@
             'name' => $product->name,
             'sku' => $product->sku,
             'price' => (float) $product->sale_price,
+            'minPrice' => $product->min_sale_price !== null ? (float) $product->min_sale_price : null,
             'stock' => (float) ($product->batches_sum_quantity ?? 0),
             'barcode' => $product->barcode,
             'hasBarcode' => (bool) $product->has_barcode,
@@ -122,6 +123,14 @@
 <script id="sale-customers-data" type="application/json">{!! json_encode($customerData) !!}</script>
 <script id="sale-initial-items" type="application/json">{!! json_encode($initialItems) !!}</script>
 <script id="sale-default-cash-account-id" type="application/json">{{ $defaultCashAccount?->id ?? 'null' }}</script>
+
+@if ($errors->any())
+    <div class="sale-form-errors" style="margin:12px 16px 0; padding:10px 14px; border-radius:10px; background:var(--red-100); color:var(--red-600); font-size:13px; font-weight:600;">
+        @foreach ($errors->all() as $errorMessage)
+            <div>{{ $errorMessage }}</div>
+        @endforeach
+    </div>
+@endif
 
 <datalist id="employees-datalist">
     @foreach ($employeeData as $e)
@@ -2441,6 +2450,27 @@
     $(document).on('click', '#drawer-save-btn', function () {
         if (cart.length === 0) {
             toast('কার্টে অন্তত একটি পণ্য যোগ করুন', 'Add at least one product to the cart');
+            return;
+        }
+
+        const belowMinimumLine = cart.find((item) => {
+            const p = productData[item.productId];
+            const baseQty = item.qty * (p ? unitFactor(p, item.unitId) : 1);
+            if (!p || !(p.minPrice > 0) || !(baseQty > 0)) {
+                return false;
+            }
+            return Math.round((lineAmount(item) / baseQty) * 100) / 100 < Math.round(p.minPrice * 100) / 100;
+        });
+
+        if (belowMinimumLine) {
+            const p = productData[belowMinimumLine.productId];
+            const baseQty = belowMinimumLine.qty * unitFactor(p, belowMinimumLine.unitId);
+            Swal.fire({
+                icon: 'warning',
+                title: 'সর্বনিম্ন মূল্যের কমে বিক্রি সম্ভব নয়',
+                text: '"' + p.name + '" এর সর্বনিম্ন বিক্রয় মূল্য ৳' + fmt(p.minPrice) + ' (প্রতি মূল একক), কিন্তু বর্তমান মূল্য ৳' + fmt(lineAmount(belowMinimumLine) / baseQty) + '। মূল্য বা ছাড় ঠিক করুন। / "' + p.name + '" cannot be sold below its minimum price.',
+                confirmButtonText: 'ঠিক আছে',
+            });
             return;
         }
 

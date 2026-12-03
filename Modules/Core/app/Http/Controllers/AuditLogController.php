@@ -231,6 +231,7 @@ class AuditLogController extends Controller
             'brand_id' => 'ব্র্যান্ড (Brand ID)',
             'purchase_price' => 'ক্রয়মূল্য (Purchase Price)',
             'sale_price' => 'বিক্রয়মূল্য (Sale Price)',
+            'min_sale_price' => 'সর্বনিম্ন বিক্রয়মূল্য (Minimum Sale Price)',
             'sku' => 'এসকেইউ (SKU)',
             'barcode' => 'বারকোড (Barcode)',
             'alert_qty' => 'সতর্কীকরণ স্টক (Alert Qty)',
