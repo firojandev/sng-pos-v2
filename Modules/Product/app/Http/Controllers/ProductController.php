@@ -15,12 +15,17 @@ use Modules\Product\Models\Category;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\SubCategory;
 use Modules\Product\Models\Unit;
+use Modules\Product\Services\ProductService;
 use Modules\Purchase\Models\Purchase;
 use Modules\Sales\Models\Sale;
 use Modules\Shop\Support\PlanLimits;
 
 class ProductController extends Controller
 {
+    public function __construct(
+        protected ProductService $productService
+    ) {}
+
     public function index(ProductsDataTable $dataTable): mixed
     {
         $categories = Category::parents()->orderBy('name')->get();
@@ -52,24 +57,11 @@ class ProductController extends Controller
             return redirect()->route('products.index')->with('status', $message);
         }
 
-        $data = $request->safe()->except(['image', 'units']);
-        $data['is_vat'] = $request->boolean('is_vat');
-        $data['has_warranty'] = $request->boolean('has_warranty');
-        $data['has_expiry'] = $request->boolean('has_expiry');
-        $data['is_wholesale'] = $request->boolean('is_wholesale');
-        $data['has_discount'] = $request->boolean('has_discount');
-        $data['has_barcode'] = $request->boolean('has_barcode');
-
-        if ($request->hasFile('image')) {
-            $data['image_url'] = Storage::disk('public')->url(
-                $request->file('image')->store('products', 'public')
-            );
-        }
-
-        DB::transaction(function () use ($data, $request) {
-            $product = Product::create($data);
-            $product->units()->sync($this->unitsPivotData($request->validated('units')));
-        });
+        $this->productService->create(
+            $request->safe()->except(['image', 'units']),
+            $request->validated('units'),
+            $request->file('image'),
+        );
 
         return redirect()->route('products.index')->with('status', 'পণ্য সফলভাবে যোগ করা হয়েছে');
     }
@@ -110,7 +102,7 @@ class ProductController extends Controller
 
         DB::transaction(function () use ($product, $data, $request) {
             $product->update($data);
-            $product->units()->sync($this->unitsPivotData($request->validated('units')));
+            $product->units()->sync($this->productService->unitsPivotData($request->validated('units')));
         });
 
         return redirect()->route('products.index')->with('status', 'পণ্য হালনাগাদ করা হয়েছে');
@@ -146,17 +138,6 @@ class ProductController extends Controller
         $totalStock = (float) $product->batches()->sum('quantity');
 
         return view('product::products._stock_history_modal', compact('product', 'movements', 'totalStock'));
-    }
-
-    private function unitsPivotData(array $units): array
-    {
-        return collect($units)->mapWithKeys(fn (array $row) => [
-            $row['unit_id'] => [
-                'is_base' => (bool) ($row['is_base'] ?? false),
-                'conversion_factor' => $row['conversion_factor'],
-                'is_smaller_unit' => (bool) ($row['is_smaller_unit'] ?? false),
-            ],
-        ])->toArray();
     }
 
     private function formOptions(): array
