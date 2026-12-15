@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Cashbox\Models\CashTransaction;
 use Modules\Core\Support\Features;
 use Modules\Core\Support\Permissions;
 use Modules\Customer\Models\Customer;
@@ -60,6 +61,7 @@ class DueLedgerFeatureTest extends TestCase
         $this->user = User::create([
             'name' => 'Due Ledger Admin',
             'email' => 'admin@dueledger.test',
+            'email_verified_at' => now(),
             'password' => bcrypt('password'),
             'shop_id' => $this->shop->id,
         ]);
@@ -509,6 +511,73 @@ class DueLedgerFeatureTest extends TestCase
         $this->assertEquals('partial', $sale1->payment_status);
         $this->assertEquals(2000.00, (float) $sale2->due_amount);
         $this->assertEquals(1200.00, (float) $account->current_balance);
+    }
+
+    public function test_collecting_sale_due_restores_the_existing_cashbox_entry(): void
+    {
+        $account = Account::create([
+            'shop_id' => $this->shop->id,
+            'name' => 'Cash Box',
+            'type' => 'cash',
+            'opening_balance' => 0,
+            'current_balance' => 0,
+            'status' => 'active',
+            'is_default' => true,
+        ]);
+        $customer = Customer::create([
+            'shop_id' => $this->shop->id,
+            'name' => 'Due Collection Customer',
+            'status' => 'active',
+        ]);
+        $sale = Sale::create([
+            'shop_id' => $this->shop->id,
+            'warehouse_id' => $this->warehouse->id,
+            'customer_id' => $customer->id,
+            'invoice_no' => 'INV-DUE-RESTORE',
+            'sale_date' => '2026-01-10',
+            'subtotal' => 1500,
+            'total' => 1500,
+            'paid_amount' => 1500,
+            'due_amount' => 0,
+            'payment_status' => 'paid',
+        ]);
+        $cashTransaction = CashTransaction::whereMorphedTo('sourceable', $sale)->firstOrFail();
+
+        $sale->update([
+            'paid_amount' => 0,
+            'due_amount' => 1500,
+            'payment_status' => 'due',
+        ]);
+        $this->assertSoftDeleted($cashTransaction);
+
+        $response = $this->actingAs($this->user)->postJson(route('due-ledger.customer.payment.store', $customer), [
+            'payment_date' => '2026-01-15',
+            'account_id' => $account->id,
+            'total_amount' => 600,
+        ]);
+
+        $response->assertOk()->assertJsonPath('success', true);
+        $this->assertDatabaseHas('sales', [
+            'id' => $sale->id,
+            'paid_amount' => 600,
+            'due_amount' => 900,
+            'payment_status' => 'partial',
+        ]);
+        $this->assertDatabaseHas('sale_payments', [
+            'sale_id' => $sale->id,
+            'account_id' => $account->id,
+            'amount' => 600,
+        ]);
+        $this->assertDatabaseHas('cash_transactions', [
+            'id' => $cashTransaction->id,
+            'amount' => 600,
+            'occurred_at' => '2026-01-15 00:00:00',
+            'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('accounts', [
+            'id' => $account->id,
+            'current_balance' => 600,
+        ]);
     }
 
     public function test_supplier_payment_store_auto_allocates_fifo_across_opening_and_purchases(): void
