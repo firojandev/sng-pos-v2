@@ -22,6 +22,7 @@ class UserResource extends JsonResource
      */
     private const ABILITIES = [
         'products' => ['view' => ['products', 'products.view'], 'create' => ['products', 'products.create']],
+        'stock' => ['adjust' => ['stock', 'stock.adjust']],
         'sales' => ['view' => ['sales', 'sales.view'], 'create' => ['sales', 'sales.create']],
         'purchase' => ['view' => ['purchase', 'purchase.view'], 'create' => ['purchase', 'purchase.create']],
     ];

@@ -682,7 +682,6 @@
                     :options="['' => ['bn' => '-- নির্বাচন করুন --', 'en' => '-- Select --']] + $categories->pluck('name', 'id')->toArray()"
                     :value="old('category_id', $product->category_id)"
                     size="sm"
-                    :required="true"
                 />
 
                 <x-core::select
