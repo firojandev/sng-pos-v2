@@ -28,7 +28,7 @@ class UpdateProductRequest extends FormRequest
             'sale_price' => ['required', 'numeric', 'min:0'],
             'min_sale_price' => ['nullable', 'numeric', 'min:0', 'lte:sale_price'],
             'image' => ['nullable', 'image', 'max:2048'],
-            'category_id' => ['required', TenantRules::catalogExists('categories')],
+            'category_id' => ['nullable', 'required_with:sub_category_id', TenantRules::catalogExists('categories')],
             'sub_category_id' => ['nullable', TenantRules::catalogExists('categories')],
             'brand_id' => ['nullable', TenantRules::catalogExists('brands')],
             'short_description' => ['nullable', 'string'],

@@ -3,14 +3,20 @@
 namespace Modules\Product\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Modules\Product\Http\Requests\Api\V1\QuickStoreProductRequest;
 use Modules\Product\Http\Requests\Api\V1\StoreProductRequest;
 use Modules\Product\Http\Resources\ProductResource;
 use Modules\Product\Models\Product;
 use Modules\Product\Services\ProductService;
+use Modules\Product\Services\StockService;
 use Modules\Shop\Support\PlanLimits;
 
 class ProductController extends Controller
@@ -29,7 +35,7 @@ class ProductController extends Controller
         'latest' => 'products.id',
     ];
 
-    public function __construct(private ProductService $productService) {}
+    public function __construct(private ProductService $productService, private StockService $stockService) {}
 
     /**
      * The shop's products with prices and current stock. `search` matches the
@@ -76,6 +82,78 @@ class ProductController extends Controller
             $request->file('image'),
         );
 
+        return $this->createdResponse($product);
+    }
+
+    /**
+     * The product with exactly the scanned barcode, so the app can tell a
+     * known product from a new one.
+     */
+    public function byBarcode(Request $request): ProductResource|JsonResponse
+    {
+        $barcode = $request->validate(['barcode' => ['required', 'string', 'max:255']])['barcode'];
+
+        $product = $this->productsQuery()->where('products.barcode', $barcode)->first();
+
+        if (! $product) {
+            return response()->json([
+                'message' => 'এই বারকোডের কোনো পণ্য নেই। / No product has this barcode.',
+                'code' => 'barcode_not_found',
+            ], 404);
+        }
+
+        return new ProductResource($product);
+    }
+
+    /**
+     * Add a product from a scanned barcode, with its opening stock if given.
+     */
+    public function quickStore(QuickStoreProductRequest $request): JsonResponse
+    {
+        if ($request->addsStock() && ! $this->mayAddStock($request->user())) {
+            return response()->json([
+                'message' => 'আপনার স্টক যোগ করার অনুমতি নেই। / You are not allowed to add stock.',
+                'code' => 'stock_forbidden',
+            ], 403);
+        }
+
+        if ($message = PlanLimits::check($request->user()->shop_id, 'max_products', Product::count())) {
+            return response()->json(['message' => $message, 'code' => 'plan_limit_reached'], 403);
+        }
+
+        try {
+            $product = DB::transaction(function () use ($request) {
+                $product = $this->productService->create(
+                    [
+                        ...$request->safe()->except(['unit_id', 'stock']),
+                        'has_barcode' => true,
+                        'status' => 'active',
+                        'alert_qty' => Product::DEFAULT_ALERT_QTY,
+                    ],
+                    [['unit_id' => $request->validated('unit_id'), 'is_base' => true, 'conversion_factor' => 1]],
+                );
+
+                if ($request->addsStock()) {
+                    $this->stockService->addOpeningStock($product, (float) $request->validated('stock'));
+                }
+
+                return $product;
+            });
+        } catch (UniqueConstraintViolationException) {
+            // The same barcode was saved by another request at the same moment.
+            throw ValidationException::withMessages(['barcode' => $request->messages()['barcode.unique']]);
+        }
+
+        return $this->createdResponse($product);
+    }
+
+    private function mayAddStock(User $user): bool
+    {
+        return $user->shop->hasFeature('stock') && $user->can('stock.adjust');
+    }
+
+    private function createdResponse(Product $product): JsonResponse
+    {
         return (new ProductResource($this->productsQuery()->findOrFail($product->id)))
             ->response()
             ->setStatusCode(201);

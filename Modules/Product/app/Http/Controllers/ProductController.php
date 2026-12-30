@@ -74,7 +74,7 @@ class ProductController extends Controller
 
         return view('product::products.edit', [
             'product' => $product,
-            ...$this->formOptions(),
+            ...$this->formOptions($product),
         ]);
     }
 
@@ -140,11 +140,17 @@ class ProductController extends Controller
         return view('product::products._stock_history_modal', compact('product', 'movements', 'totalStock'));
     }
 
-    private function formOptions(): array
+    /**
+     * The edit form always offers the product's current category, even when
+     * the shop no longer sells it, so saving doesn't clear it.
+     *
+     * @return array<string, mixed>
+     */
+    private function formOptions(?Product $product = null): array
     {
         return [
             'categories' => Category::parents()
-                ->when($this->shopCategoryIds(), fn ($query, array $ids) => $query->whereIn('categories.id', $ids))
+                ->when($this->shopCategoryIds(), fn ($query, array $ids) => $query->whereIn('categories.id', array_filter([...$ids, $product?->category_id])))
                 ->with('subCategories')
                 ->orderBy('name')
                 ->get(),
